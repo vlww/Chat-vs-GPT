@@ -8,13 +8,13 @@ export type Phase = 'lobby' | 'talk' | 'vote' | 'reveal' | 'over';
 export type Game = {
   channel: string; code: string; mode: 'demo' | 'twitch'; phase: Phase; round: number; prompt: string;
   deadline: number | null; paused: boolean; remaining: number | null;
-  settings: { maxSeats: number; talkSeconds: number; voteSeconds: number };
+  settings: { maxSeats: number; talkSeconds: number; voteSeconds: number; bots: number };
   aiOnline: boolean; minHumans: number;
   lobby: { name: string; verified: boolean }[];
   seats: Seat[]; room: RoomMsg[]; chat: ChatMsg[]; tally: Record<string, number>; voters: number;
   lastReveal?: { seatId: string | null; role: 'human' | 'ai' | null; owner?: string; votes: number; round: number };
   winner?: 'chat' | 'gpt';
-  recap?: { aiName: string; aiColor: string; personality: string; objective: string; rounds: number; spotters: string[]; aiVotes: number; firstSuspectedRound: number | null; aiLines: number };
+  recap?: { rounds: number; spotters: string[]; ais: { name: string; color: string; caught: boolean; personality: string; objective: string; votes: number; lines: number }[] };
 };
 export type You = { owner: string; seat: { id: string; name: string; color: string; alive: boolean } | null; voted: string | null } | null;
 

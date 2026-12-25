@@ -28,7 +28,7 @@ function JoinForm({ code: initial, onJoined }: { code: string; onJoined: (code: 
   return <form className="phone-card join-form" onSubmit={submit}>
     <div className="join-faces">{['#b5484b', '#8fb3c9', '#e8b04a', '#ff8a3d'].map((c, i) => <Avatar key={c} color={c} size={44} index={i} />)}<Avatar color="" hidden size={44} /></div>
     <h1>Grab a seat</h1>
-    <p className="muted">One of the suspects is GPT. Prove you aren't.</p>
+    <p className="muted">GPT is hiding among the suspects. Prove you aren't it.</p>
     <label>Room code<input className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 4))} placeholder="ABCD" autoCapitalize="characters" autoComplete="off" /></label>
     {user ? <p className="signed-in">Joining as <b>{user.displayName}</b></p> : <>
       {twitch && <a className="btn btn-twitch btn-wide" href={`/auth/twitch?return=${encodeURIComponent(`/play/${code || ''}`)}`}><TwitchGlyph /> Sign in with Twitch</a>}
@@ -118,7 +118,7 @@ export function Play({ code: initial }: { code: string }) {
 
     {over && <div className="phone-card">
       <h1>{game.winner === 'chat' ? 'Chat wins' : 'GPT wins'}</h1>
-      <p className="muted">{game.recap?.aiName} was GPT.</p>
+      <p className="muted">{game.recap?.ais.map((ai) => ai.name).join(' and ')} {game.recap?.ais.length === 1 ? 'was' : 'were'} GPT.</p>
       <a className="btn btn-lime" href="/">Done</a>
     </div>}
 

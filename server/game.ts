@@ -5,22 +5,23 @@ import { askModel, humanize, impostorSystem, humanSystem, aiProvider } from './a
 
 export type Phase = 'lobby' | 'talk' | 'vote' | 'reveal' | 'over';
 type Role = 'human' | 'ai';
+type Secret = { personality: string; objective: string; style: string };
 type Seat = {
   id: string; name: string; color: string; role: Role; owner: string; verified: boolean; token?: string;
-  style?: string; alive: boolean; nextAt: number; busy: boolean; lastSaid: number;
+  style?: string; secret?: Secret; alive: boolean; nextAt: number; busy: boolean; lastSaid: number;
 };
 type Joiner = { token: string; owner: string; verified: boolean; style?: string };
 type RoomMsg = { id: string; seatId?: string; author: string; text: string; at: number; kind: 'say' | 'ask' | 'system' };
 type ChatMsg = { id: string; author: string; text: string; at: number; kind: 'chat' | 'vote' | 'ask' | 'bot' };
 type Reveal = { seatId: string | null; role: Role | null; owner?: string; votes: number; round: number };
-type Settings = { maxSeats: number; talkSeconds: number; voteSeconds: number };
+type Settings = { maxSeats: number; talkSeconds: number; voteSeconds: number; bots: number };
 
 export type Game = {
   channel: string; code: string; mode: 'demo' | 'twitch'; broadcasterId?: string; host: string;
   phase: Phase; round: number; prompt: string; deadline: number | null; remaining: number | null;
   settings: Settings; joiners: Joiner[]; seats: Seat[]; room: RoomMsg[]; chat: ChatMsg[];
   votes: Record<string, string>; voteLog: { voter: string; target: string; round: number }[];
-  secret: { personality: string; objective: string; style: string }; lastReveal?: Reveal; winner?: 'chat' | 'gpt';
+  lastReveal?: Reveal; winner?: 'chat' | 'gpt';
   phaseTimer?: NodeJS.Timeout; ticker?: NodeJS.Timeout; roundStart: number; pending: NodeJS.Timeout[];
   lastAsk: number; askCooldown: Record<string, number>; touchedAt: number;
   plan: { at: number; run: () => void }[];
@@ -50,7 +51,8 @@ export const joinUrl = (g: Game) => {
 export const byCode = (code: string) => games.get(codes.get(code.toUpperCase()) || '');
 const changed = (g: Game) => { g.touchedAt = Date.now(); onChange(g); };
 const humansAlive = (g: Game) => g.seats.filter((s) => s.alive && s.role === 'human');
-const aiSeat = (g: Game) => g.seats.find((s) => s.role === 'ai')!;
+const aiSeats = (g: Game) => g.seats.filter((s) => s.role === 'ai');
+const aisAlive = (g: Game) => aiSeats(g).filter((s) => s.alive);
 const isBot = (g: Game, s: Seat) => s.role === 'ai' || Boolean(s.style);
 
 function newCode() {
@@ -80,16 +82,17 @@ export function createGame(channel: string, mode: Game['mode'], options: { setti
   const old = games.get(channel);
   if (old) dispose(old);
   const demo = mode === 'demo';
+  const bots = clamp(options.settings?.bots, 1, 2, 1);
   const g: Game = {
     channel, code: newCode(), mode, broadcasterId: options.broadcasterId, host: options.host,
     phase: 'lobby', round: 0, prompt: '', deadline: null, remaining: null,
     settings: {
-      maxSeats: demo ? 5 : clamp(options.settings?.maxSeats, 2, 8, 6),
+      maxSeats: demo ? 5 : Math.max(clamp(options.settings?.maxSeats, 2, 8, 6), bots + 1),
+      bots,
       talkSeconds: demo ? 75 : clamp(options.settings?.talkSeconds, 30, 300, 90),
       voteSeconds: demo ? 25 : clamp(options.settings?.voteSeconds, 15, 120, 30),
     },
     joiners: [], seats: [], room: [], chat: [], votes: {}, voteLog: [],
-    secret: { personality: pick(personalities), objective: pick(objectives), style: pick(impostorStyles) },
     pending: [], roundStart: 0, lastAsk: 0, askCooldown: {}, touchedAt: Date.now(), plan: [],
   };
   games.set(channel, g);
@@ -129,9 +132,13 @@ export function join(g: Game, owner: string, verified: boolean, token?: string):
 }
 
 export function configure(g: Game, settings: Partial<Settings>) {
-  if (g.phase !== 'lobby' || g.mode === 'demo') return;
+  if (g.phase !== 'lobby') return;
+  const bots = clamp(settings.bots, 1, 2, g.settings.bots);
+  // The practice room has fixed seats and timers; only the number of bots can change.
+  if (g.mode === 'demo') { g.settings.bots = bots; return changed(g); }
   g.settings = {
-    maxSeats: Math.max(g.joiners.length, clamp(settings.maxSeats, 2, 8, g.settings.maxSeats)),
+    bots,
+    maxSeats: Math.max(g.joiners.length, bots + 1, clamp(settings.maxSeats, 2, 8, g.settings.maxSeats)),
     talkSeconds: clamp(settings.talkSeconds, 30, 300, g.settings.talkSeconds),
     voteSeconds: clamp(settings.voteSeconds, 15, 120, g.settings.voteSeconds),
   };
@@ -150,18 +157,22 @@ export function kick(g: Game, owner: string) {
   changed(g);
 }
 
-export const minHumans = (g: Game) => (g.mode === 'demo' ? 5 : 2);
+export const minHumans = (g: Game) => (g.mode === 'demo' ? 5 : g.settings.bots + 1);
 
 export function deal(g: Game) {
   if (g.phase !== 'lobby' || g.joiners.length < minHumans(g)) return false;
   const names = shuffle(codenames);
   const seats: Omit<Seat, 'name' | 'color'>[] = [
     ...g.joiners.map((j) => ({ id: id(), role: 'human' as Role, owner: j.owner, verified: j.verified, token: j.token, style: j.style, alive: true, nextAt: 0, busy: false, lastSaid: 0 })),
-    { id: id(), role: 'ai', owner: 'GPT', verified: false, alive: true, nextAt: 0, busy: false, lastSaid: 0 },
+    ...Array.from({ length: g.settings.bots }, () => ({ id: id(), role: 'ai' as Role, owner: 'GPT', verified: false, alive: true, nextAt: 0, busy: false, lastSaid: 0 })),
   ];
   g.seats = shuffle(seats).map((s, index) => ({ ...s, name: names[index], color: seatColors[index % seatColors.length] }));
-  const target = pick(g.seats.filter((s) => s.role === 'human'));
-  g.secret.objective = g.secret.objective.replace('{target}', target.name);
+  // Each bot gets a different cover, goal and typing style so two of them never sound alike.
+  const [covers, goals, styles] = [shuffle(personalities), shuffle(objectives), shuffle(impostorStyles)];
+  aiSeats(g).forEach((s, index) => {
+    const target = pick(g.seats.filter((x) => x.role === 'human'));
+    s.secret = { personality: covers[index], objective: goals[index].replace('{target}', target.name), style: styles[index] };
+  });
   g.ticker = setInterval(() => tick(g), 1000);
   startRound(g);
   return true;
@@ -196,7 +207,7 @@ function startRound(g: Game) {
   g.roundStart = Date.now();
   for (const s of g.seats) s.nextAt = Date.now() + rand(4000, 14000);
   setPhase(g, 'talk', g.settings.talkSeconds);
-  system(g, `Round ${g.round}. One of these ${g.seats.filter((s) => s.alive).length} suspects is GPT.`, false);
+  system(g, `Round ${g.round}. ${aisAlive(g).length === 1 ? 'One' : 'Two'} of these ${g.seats.filter((s) => s.alive).length} suspects ${aisAlive(g).length === 1 ? 'is' : 'are'} GPT.`, false);
   system(g, `Prompt: ${g.prompt}`, false);
   announce(g, `🔎 Round ${g.round}: the suspects are talking. Grill them with !ask <question>. Voting opens in ${g.settings.talkSeconds}s.`);
   changed(g);
@@ -242,7 +253,7 @@ function finishVote(g: Game) {
     seat.alive = false;
     g.lastReveal = { seatId: seat.id, role: seat.role, owner: seat.owner, votes: top[1], round: g.round };
     system(g, seat.role === 'ai'
-      ? `${seat.name.toUpperCase()} WAS GPT! 🤖 Chat wins.`
+      ? `${seat.name.toUpperCase()} WAS GPT! 🤖 ${aisAlive(g).length ? 'One down, one still hiding…' : 'Chat wins.'}`
       : `${seat.name.toUpperCase()} was human (@${seat.owner}). GPT is still in the room…`);
   }
   setPhase(g, 'reveal', REVEAL_MS / 1000);
@@ -251,8 +262,8 @@ function finishVote(g: Game) {
 
 function afterReveal(g: Game) {
   if (g.phase !== 'reveal') return;
-  if (g.lastReveal?.role === 'ai') return end(g, 'chat');
-  if (humansAlive(g).length <= 1 || g.round >= g.seats.length) return end(g, 'gpt');
+  if (!aisAlive(g).length) return end(g, 'chat');
+  if (humansAlive(g).length <= aisAlive(g).length || g.round >= g.seats.length) return end(g, 'gpt');
   startRound(g);
 }
 
@@ -261,8 +272,7 @@ function end(g: Game, winner: 'chat' | 'gpt') {
   setPhase(g, 'over', null);
   if (g.ticker) clearInterval(g.ticker);
   g.plan = [];
-  const ai = aiSeat(g);
-  if (winner === 'gpt') system(g, `GPT survived. It was ${ai.name.toUpperCase()} the whole time. 🤖`);
+  if (winner === 'gpt') system(g, `GPT survived. It was ${aisAlive(g).map((s) => s.name.toUpperCase()).join(' and ')} the whole time. 🤖`);
   changed(g);
   onEnd(g);
 }
@@ -361,8 +371,8 @@ ${answered ? '' : 'You have not answered the prompt yet this round.'}
 If you speak, length this time: ${pick(lengthHints)}.
 Send a message now?`;
       const system = seat.role === 'ai'
-        ? impostorSystem(seat.name, g.secret.personality, g.secret.objective, g.secret.style)
-        : humanSystem(seat.name, seat.owner, seat.style || 'casual');
+        ? impostorSystem(seat.name, seat.secret!.personality, seat.secret!.objective, seat.secret!.style, aisAlive(g).find((s) => s.id !== seat.id)?.name)
+        : humanSystem(seat.name, seat.owner, seat.style || 'casual', g.settings.bots);
       try {
         const turn = await askModel(system, prompt);
         line = turn?.speak ? humanize(turn.message) : null;
@@ -395,7 +405,7 @@ function suspicionPick(g: Game, voter: Seat | null, aiBias: number, noise = 2.2)
   for (const s of candidates) {
     let score = Math.min(3, recent.filter((m) => mentions(m.text, s.name)).length) * 0.45 + rand(0, noise);
     if (s.role === 'ai') score += aiBias;
-    if (voter?.role === 'ai' && g.secret.objective.includes(s.name)) score += 1;
+    if (voter?.secret?.objective.includes(s.name)) score += 1;
     if (score > bestScore) { best = s; bestScore = score; }
   }
   return best;
@@ -517,13 +527,15 @@ export function publicState(g: Game) {
 }
 
 function recap(g: Game) {
-  const ai = aiSeat(g);
-  const spotted = g.voteLog.filter((v) => v.target === ai.id && v.voter.startsWith('u:')).map((v) => v.voter.slice(2));
-  const firstRound = g.voteLog.find((v) => v.target === ai.id)?.round || null;
+  const ais = aiSeats(g);
+  const isAi = (seatId: string) => ais.some((s) => s.id === seatId);
+  const spotted = g.voteLog.filter((v) => isAi(v.target) && v.voter.startsWith('u:')).map((v) => v.voter.slice(2));
   return {
-    aiName: ai.name, aiColor: ai.color, personality: g.secret.personality, objective: g.secret.objective, rounds: g.round,
-    spotters: [...new Set(spotted)].slice(0, 8), aiVotes: g.voteLog.filter((v) => v.target === ai.id).length,
-    firstSuspectedRound: firstRound, aiLines: g.room.filter((m) => m.seatId === ai.id).length,
+    rounds: g.round, spotters: [...new Set(spotted)],
+    ais: ais.map((s) => ({
+      name: s.name, color: s.color, caught: !s.alive, personality: s.secret!.personality, objective: s.secret!.objective,
+      votes: g.voteLog.filter((v) => v.target === s.id).length, lines: g.room.filter((m) => m.seatId === s.id).length,
+    })),
   };
 }
 

@@ -97,7 +97,7 @@ app.post('/api/game/start', async (req, res) => {
   const { mode, settings } = req.body || {};
   if (mode === 'demo') {
     const channel = `demo${crypto.randomInt(100000, 999999)}`;
-    const g = createGame(channel, 'demo', { host: 'you' });
+    const g = createGame(channel, 'demo', { settings, host: 'you' });
     const { token } = join(g, 'you', true);
     return res.json({ channel, code: g.code, token });
   }

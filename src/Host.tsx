@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Avatar, Logo, Meter, Qr } from './ui';
+import { Record } from './stats';
 import { clock, Game, joinHost, phaseLength, readToken, request, saveToken, secondsLeft, Seat, useGame, useNow, You } from './lib';
 
 const phaseLabel: Record<string, string> = { lobby: 'Seats open', talk: 'Interrogation', vote: 'Chat is voting', reveal: 'Unmasking', over: 'Case closed' };
@@ -63,8 +64,8 @@ function SuspectCard({ game, seat, now, youSeat, voted, onVote }: { game: Game; 
   </button>;
 }
 
-const options = { maxSeats: [3, 4, 5, 6, 8], talkSeconds: [60, 90, 120, 180], voteSeconds: [20, 30, 45] };
-const optionLabel = { maxSeats: 'Seats', talkSeconds: 'Talk', voteSeconds: 'Vote' };
+const options = { bots: [1, 2], maxSeats: [3, 4, 5, 6, 8], talkSeconds: [60, 90, 120, 180], voteSeconds: [20, 30, 45] };
+const optionLabel = { bots: 'Hidden GPTs', maxSeats: 'Seats', talkSeconds: 'Talk', voteSeconds: 'Vote' };
 
 function Lobby({ game, isHost, onDeal, busy, act }: { game: Game; isHost: boolean; onDeal: () => void; busy: boolean; act: (path: string, body?: unknown) => void }) {
   const url = `${location.origin}/play/${game.code}`;
@@ -74,7 +75,7 @@ function Lobby({ game, isHost, onDeal, busy, act }: { game: Game; isHost: boolea
     {game.mode === 'demo' ? <div className="join-card demo-card">
       <span className="eyebrow">Practice room</span>
       <h2>You're a suspect</h2>
-      <p>Four simulated viewers are taking seats next to you, and GPT gets one more. Simulated chat plays the jury.</p>
+      <p>Four simulated viewers are taking seats next to you, and GPT gets {game.settings.bots === 1 ? 'one more' : 'two more'}. Simulated chat plays the jury.</p>
       <ol className="demo-rules">
         <li><span>1</span>Answer the prompt like a human would</li>
         <li><span>2</span>Read the room and figure out who's off</li>
@@ -98,14 +99,14 @@ function Lobby({ game, isHost, onDeal, busy, act }: { game: Game; isHost: boolea
         {slots.map((p, i) => <div key={i} className={`slot ${p ? 'slot-filled' : ''}`}>
           {p ? <><Avatar color="#4a3233" size={34} index={i} /><span>{p.name}</span>{p.verified && <i title="Signed in with Twitch">✓</i>}</> : <span className="slot-empty">empty seat</span>}
         </div>)}
-        <div className="slot slot-gpt"><Avatar color="" hidden size={34} /><span>+1 hidden seat</span><i>GPT</i></div>
+        <div className="slot slot-gpt"><Avatar color="" hidden size={34} /><span>+{game.settings.bots} hidden seat{game.settings.bots === 1 ? '' : 's'}</span><i>GPT</i></div>
       </div>
-      {isHost && game.mode === 'twitch' && <div className="settings">
-        {(Object.keys(options) as (keyof typeof options)[]).map((key) => <div key={key} className="setting">
+      {isHost && <div className="settings">
+        {(Object.keys(options) as (keyof typeof options)[]).filter((key) => key === 'bots' || game.mode === 'twitch').map((key) => <div key={key} className="setting">
           <span>{optionLabel[key]}</span>
-          <div className="seg">{options[key].map((value) => <button key={value} className={game.settings[key] === value ? 'on' : ''} disabled={key === 'maxSeats' && value < game.lobby.length} onClick={() => act('settings', { [key]: value })}>{key === 'maxSeats' ? value : `${value}s`}</button>)}</div>
+          <div className="seg">{options[key].map((value) => <button key={value} className={game.settings[key] === value ? 'on' : ''} disabled={key === 'maxSeats' && value < game.lobby.length} onClick={() => act('settings', { [key]: value })}>{key === 'maxSeats' || key === 'bots' ? value : `${value}s`}</button>)}</div>
         </div>)}
-        <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard.writeText(`${location.origin}/overlay/${game.channel}`)}>Copy OBS overlay URL</button>
+        {game.mode === 'twitch' && <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard.writeText(`${location.origin}/overlay/${game.channel}`)}>Copy OBS overlay URL</button>}
       </div>}
       {isHost && <button className="btn btn-lime btn-wide" disabled={!ready || busy} onClick={onDeal}>
         {ready ? 'Deal the cards →' : `Waiting for ${game.minHumans - game.lobby.length} more`}
@@ -120,8 +121,8 @@ function DealSplash({ game, you }: { game: Game; you?: You }) {
     <div className="splash-cards">{game.seats.map((s, i) => <div key={s.id} className="deal-card" style={{ animationDelay: `${i * 0.12}s` }}>
       <Avatar color={s.color} size={54} index={s.index} /><b>{s.name}</b>
     </div>)}</div>
-    {you?.seat ? <div className="splash-you"><small>You are</small><b style={{ color: you.seat.color }}>{you.seat.name.toUpperCase()}</b><span>Blend in. Find the bot.</span></div>
-      : <div className="splash-you"><small>Cards dealt</small><b>One of them is GPT</b></div>}
+    {you?.seat ? <div className="splash-you"><small>You are</small><b style={{ color: you.seat.color }}>{you.seat.name.toUpperCase()}</b><span>Blend in. Find {game.settings.bots === 1 ? 'the bot' : 'both bots'}.</span></div>
+      : <div className="splash-you"><small>Cards dealt</small><b>{game.settings.bots === 1 ? 'One of them is GPT' : 'Two of them are GPT'}</b></div>}
   </div>;
 }
 
@@ -137,32 +138,39 @@ function RevealSplash({ game }: { game: Game }) {
       <div className="flip"><div className="flip-front"><Avatar color={seat.color} size={110} index={seat.index} /></div><div className="flip-back"><Avatar color={seat.color} size={110} index={seat.index} robot={ai} dead={!ai} /></div></div>
       <b>{seat.name}</b>
       <span className={`stamp stamp-xl ${ai ? 'stamp-gpt' : 'stamp-human'}`}>{ai ? 'WAS GPT' : 'HUMAN'}</span>
-      {!ai && <small>@{r.owner} · the bot is still in the room</small>}
+      {!ai && <small>@{r.owner} · GPT is still in the room</small>}
+      {ai && !game.winner && game.settings.bots > game.seats.filter((s) => s.role === 'ai').length && <small>One down. Another GPT is still hiding…</small>}
     </div>
   </div>;
 }
 
-function GameOver({ game, onAgain, busy }: { game: Game; onAgain: () => void; busy: boolean }) {
+function GameOver({ game, isHost, onAgain, busy }: { game: Game; isHost: boolean; onAgain: () => void; busy: boolean }) {
   const r = game.recap!;
   const chatWon = game.winner === 'chat';
+  const shown = r.spotters.slice(0, 8);
   return <div className={`over ${chatWon ? 'over-chat' : 'over-gpt'}`}>
     <div className="over-hero">
-      <span className="eyebrow">{chatWon ? `Caught in round ${r.rounds}` : `Survived ${r.rounds} rounds`}</span>
+      <span className="eyebrow">{chatWon ? `Caught in round ${r.rounds}` : `Survived ${r.rounds} round${r.rounds === 1 ? '' : 's'}`}</span>
       <h2>{chatWon ? <>Chat <em>wins.</em></> : <>GPT <em>wins.</em></>}</h2>
-      <div className="over-ai"><Avatar color={r.aiColor} size={96} robot /><div><b>{r.aiName}</b><span>was GPT</span></div></div>
-      <dl className="over-facts">
-        <div><dt>Cover</dt><dd>{r.personality}</dd></div>
-        <div><dt>Secret goal</dt><dd>{r.objective}</dd></div>
-        <div><dt>Messages sent</dt><dd>{r.aiLines}</dd></div>
-        <div><dt>Votes against it</dt><dd>{r.aiVotes}</dd></div>
-      </dl>
-      {!!r.spotters.length && <p className="spotters">🕵️ Called it: {r.spotters.map((s) => <b key={s}>{s}</b>)}</p>}
-      <button className="btn btn-lime" disabled={busy} onClick={onAgain}>Play again →</button>
+      {r.ais.map((ai) => <React.Fragment key={ai.name}>
+        <div className="over-ai"><Avatar color={ai.color} size={r.ais.length > 1 ? 64 : 96} robot /><div><b>{ai.name}</b><span>was GPT{r.ais.length > 1 ? (ai.caught ? ' · caught' : ' · got away') : ''}</span></div></div>
+        <dl className="over-facts">
+          <div><dt>Cover</dt><dd>{ai.personality}</dd></div>
+          <div><dt>Secret goal</dt><dd>{ai.objective}</dd></div>
+          <div><dt>Messages sent</dt><dd>{ai.lines}</dd></div>
+          <div><dt>Votes against it</dt><dd>{ai.votes}</dd></div>
+        </dl>
+      </React.Fragment>)}
+      {!!shown.length && <p className="spotters">🕵️ Called it: {shown.map((s) => <b key={s}>{s}</b>)}{r.spotters.length > shown.length && <span>+{r.spotters.length - shown.length} more</span>}</p>}
+      {isHost && <button className="btn btn-lime" disabled={busy} onClick={onAgain}>Play again →</button>}
     </div>
-    <div className="over-seats">{game.seats.map((s) => <div key={s.id} className={`over-seat ${s.role === 'ai' ? 'over-seat-gpt' : ''}`}>
-      <Avatar color={s.color} size={44} index={s.index} robot={s.role === 'ai'} />
-      <b>{s.name}</b><span>{s.role === 'ai' ? 'GPT' : `@${s.owner}`}</span>
-    </div>)}</div>
+    <div className="over-seats">
+      {isHost && <Record game={game} />}
+      {game.seats.map((s) => <div key={s.id} className={`over-seat ${s.role === 'ai' ? 'over-seat-gpt' : ''}`}>
+        <Avatar color={s.color} size={44} index={s.index} robot={s.role === 'ai'} />
+        <b>{s.name}</b><span>{s.role === 'ai' ? 'GPT' : `@${s.owner}`}</span>
+      </div>)}
+    </div>
   </div>;
 }
 
@@ -221,7 +229,7 @@ export function Host({ channel }: { channel: string }) {
   async function again() {
     setBusy(true);
     try {
-      const data = await request('/api/game/start', { mode: game!.mode });
+      const data = await request('/api/game/start', { mode: game!.mode, settings: game!.settings });
       if (data.token) saveToken(data.code, data.token);
       location.assign(`/game/${data.channel}`);
     } catch (cause) { setError((cause as Error).message); setBusy(false); }
@@ -248,7 +256,7 @@ export function Host({ channel }: { channel: string }) {
     {game.phase !== 'lobby' && game.phase !== 'over' && <Meter value={progress} />}
 
     {game.phase === 'lobby' && <Lobby game={game} isHost={isHost} busy={busy} onDeal={() => act('deal')} act={act} />}
-    {game.phase === 'over' && <GameOver game={game} onAgain={again} busy={busy} />}
+    {game.phase === 'over' && <GameOver game={game} isHost={isHost} onAgain={again} busy={busy} />}
 
     {game.phase !== 'lobby' && game.phase !== 'over' && <div className="stage-grid">
       <section className="stage-main">

@@ -67,10 +67,10 @@ function HeroStage() {
 
 const steps = [
   { tone: 'violet', kicker: 'On their phone', title: 'Viewers grab a seat', body: 'Suspects join from a link on stream. At the deal, everyone gets a codename and the seats are shuffled.', visual: 'phone' },
-  { tone: 'pink', kicker: 'The twist', title: 'One seat is GPT', body: 'It types like chat, it has a cover story, and it has a secret goal. Its avatar looks just like everyone else\'s.', visual: 'seats' },
+  { tone: 'pink', kicker: 'The twist', title: 'One seat is GPT', body: 'Or two, if the host is feeling mean. It types like chat, it has a cover story, and it has a secret goal. Its avatar looks just like everyone else\'s.', visual: 'seats' },
   { tone: 'lime', kicker: 'Twitch chat', title: 'Chat interrogates', body: 'The suspects talk it out on stream while chat drops questions with !ask.', visual: 'ask' },
   { tone: 'amber', kicker: 'Every round', title: 'Chat votes someone out', body: 'Everyone in chat types !vote. The most-voted suspect gets unmasked live on stream.', visual: 'vote' },
-  { tone: 'cyan', kicker: 'Endgame', title: 'Find it or lose', body: 'If chat unmasks GPT, chat wins. If GPT makes it to the final two, the bot wins.', visual: 'reveal' },
+  { tone: 'cyan', kicker: 'Endgame', title: 'Find it or lose', body: 'Unmask every GPT and chat wins. If the bots are ever level with the humans, GPT wins.', visual: 'reveal' },
 ];
 
 function StepVisual({ kind }: { kind: string }) {
