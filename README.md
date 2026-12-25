@@ -4,6 +4,8 @@ Welcome to **Chat vs. GPT**, a social deduction game between Twitch chat and AI!
 
 You join a room full of suspects, but one of them is secretly an AI model. Can Twitch chat figure out who is the impostor? Try the demo today at [chat-vs-gpt.vercel.app](https://chat-vs-gpt.vercel.app/)!
 
+**New:** two GPTs can hide in the same room, and the game now keeps your channel's record. See the [patch notes](PATCH_NOTES.md).
+
 ---
 
 # Setup and Run
@@ -20,7 +22,7 @@ Go to [chat-vs-gpt.vercel.app](https://chat-vs-gpt.vercel.app/) and click **Play
 **Host a real game on your Twitch channel:**
 1. Go to [chat-vs-gpt.vercel.app](https://chat-vs-gpt.vercel.app/), click **Host on Twitch**, sign in, and allow chat access.
 2. Show the host screen on your stream. You can capture the browser window, or click **Copy OBS overlay URL** and add it in OBS as a **Browser Source** (1920×1080).
-3. The game posts a join link and a 4-letter room code in your chat. Players open the link (or scan the QR code on stream), enter the code, and take a seat. You need at least 2 players.
+3. The game posts a join link and a 4-letter room code in your chat. Players open the link (or scan the QR code on stream), enter the code, and take a seat. You need at least 2 players, or 3 if you hide two GPTs.
 4. Click **Deal the cards**. Each round the suspects answer a prompt, and the rest of chat types `!ask` to question them and `!vote <name>` to unmask the AI.
 
 ## Run it locally
@@ -40,6 +42,7 @@ Open http://localhost:3000 and click **Play the demo**. It works with no keys, u
 To turn on the extras, fill in `.env` and restart `npm run dev`:
 
 - **Real AI:** set `ANTHROPIC_API_KEY` to your [Anthropic API key](https://console.anthropic.com).
+- **Tests:** run `npm test` to check the game rules.
 - **Twitch hosting:** create an app in the [Twitch Developer Console](https://dev.twitch.tv/console/apps) with the redirect URL `http://localhost:3000/auth/twitch/callback`, then set `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` and any long random `SESSION_SECRET`. Click **Host on Twitch** and follow the same steps as above.
 
 ---
@@ -58,10 +61,11 @@ So I flipped it around. Instead of a few players hunting each other, chat become
 
 1. The streamer signs in with Twitch and opens a room.
 2. Viewers type `!join` in chat to take a seat. Every seat gets a codename like Lucky, Velvet, or Ace, so nobody knows who is who.
-3. One of the seats is secretly an AI.
+3. One of the seats is secretly an AI. The host can make it two.
 4. Each round the room gets a prompt, and the suspects answer it and talk to each other.
 5. Chat asks questions and votes on who they think the AI is.
-6. If chat unmasks the AI, chat wins. If the AI survives, the AI wins.
+6. If chat unmasks every AI, chat wins. If the AIs are ever level with the humans, the AI wins.
+7. The host's screen keeps a running record: how often chat wins, the current streak, and the viewers who spot GPT the most.
 
 ![Live on Twitch](https://chat-vs-gpt-banners.vercel.app/twitch-live.png)
 *Chat vs. GPT running live on my Twitch channel. The game overlay is on stream while chat plays along.*
@@ -119,6 +123,10 @@ I built Chat vs. GPT with Codex as my main tool for coding. I came up with the g
 - **Making the AI sound human.** When the AI kept writing long, tidy sentences, Codex helped me change the prompts so the AI's messages were different lengths, in its own typing style. I tested it until the messages looked like real chat.
 - **Fixing bugs fast.** When something broke, like the game reading its own messages back from chat or the deploy failing, I could describe the problem and Codex would track down the cause and fix it.
 
+**The December 2026 update**
+
+The two-GPT mode, the channel record, the voting fix and the tests were written with Claude Code.
+
 ---
 
 ![Challenges](https://chat-vs-gpt-banners.vercel.app/challenges.gif)
@@ -160,7 +168,5 @@ Here are some things I'm really proud of after building this project:
 ![What's Next](https://chat-vs-gpt-banners.vercel.app/whats-next.gif)
 
 As I continue to build Chat vs. GPT, this is what I aim to implement:
-- More room prompts and more AI personalities
-- Modes with multiple bots hiding in the room
-- Stats for streamers, like how often their chat catches the AI
+- A `!stats` command so chat can see the channel record
 - Channel point rewards and other ways for viewers to get involved
