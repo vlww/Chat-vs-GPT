@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx server/index.ts",
     "build": "tsc --noEmit && tsc -p tsconfig.server.json && vite build",
+    "test": "tsx --test tests/*.test.ts",
     "start": "NODE_ENV=production node dist-server/index.js"
   },
   "dependencies": {

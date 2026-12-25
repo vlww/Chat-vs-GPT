@@ -427,7 +427,8 @@ function pushChat(g: Game, author: string, text: string, kind: ChatMsg['kind']) 
   g.chat = g.chat.slice(-60);
 }
 
-const voterKey = (seat: Seat) => (seat.verified ? `u:${seat.owner.toLowerCase()}` : `s:${seat.id}`);
+// One name, one vote: a suspect's seat and their Twitch chat messages share a ballot, signed in or not.
+const voterKey = (seat: Seat) => (seat.role === 'human' ? `u:${seat.owner.toLowerCase()}` : `s:${seat.id}`);
 
 function findSeat(g: Game, input: string) {
   const query = input.trim().replace(/^@/, '').toLowerCase();
@@ -446,7 +447,7 @@ function chatVote(g: Game, login: string, input: string, echo: boolean) {
   if (g.phase !== 'vote') return;
   const target = findSeat(g, input);
   if (!target) return;
-  const seatOwned = g.seats.find((s) => s.verified && s.owner.toLowerCase() === login.toLowerCase());
+  const seatOwned = g.seats.find((s) => s.role === 'human' && s.owner.toLowerCase() === login.toLowerCase());
   if (seatOwned?.id === target.id) return;
   g.votes[`u:${login.toLowerCase()}`] = target.id;
   if (echo) pushChat(g, login, `!vote ${target.name}`, 'vote');
