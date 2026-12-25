@@ -1,7 +1,7 @@
 // Static game content: codenames, prompts, personas and the scripted fallback lines.
 
 export const codenames = ['lucky', 'velvet', 'ace', 'smokey', 'duke', 'dice', 'mink', 'tommy', 'sal', 'knuckles'];
-export const seatColors = ['#b5484b', '#8fb3c9', '#e8b04a', '#ff8a3d', '#e9e2cf', '#3fa37a', '#c97b45', '#c9748f'];
+export const seatColors = ['#b5484b', '#8fb3c9', '#e8b04a', '#ff8a3d', '#e9e2cf', '#3fa37a', '#c97b45', '#c9748f', '#9a86c9', '#7fa650'];
 
 export const prompts = [
   'What did you eat today? Be specific.',
@@ -22,9 +22,19 @@ export const prompts = [
   'What chore do you avoid the longest?',
   'Tell us one lie and one truth about yourself.',
   'What is the last thing you bought online?',
+  'What is the pettiest reason you stopped watching something?',
+  'What is in your fridge that should not be there anymore?',
+  'What do you do when you cannot sleep?',
+  'What is the worst haircut you ever had?',
+  'What small thing instantly ruins your day?',
+  'What did you get in trouble for as a kid?',
+  'What is a food you pretend to like?',
+  'What is the oldest thing you own and still use?',
+  'What app do you open without thinking?',
+  'What was the last thing you lost and never found?',
 ];
 
-export const personalities = ['The Confident One', 'The People Pleaser', 'The Quiet One', 'The Conspiracy Theorist', 'The Joker', 'The Detective'];
+export const personalities = ['The Confident One', 'The People Pleaser', 'The Quiet One', 'The Conspiracy Theorist', 'The Joker', 'The Detective', 'The Oversharer', 'The Contrarian', 'The Distracted One', 'The Grump'];
 export const objectives = [
   'Get {target} unmasked this round',
   'Never be the most-voted suspect',
@@ -82,6 +92,16 @@ export const promptAnswers: Record<string, string[]> = {
   'What chore do you avoid the longest?': ['folding laundry, it lives in a chair', 'taking out recycling', 'cleaning the bathroom', 'unloading the dishwasher'],
   'Tell us one lie and one truth about yourself.': ['i have 3 cats and i hate pizza', 'i broke my arm skating and i speak 5 languages', 'ive met a celebrity and i cant swim', 'i was born in a taxi and i love spiders'],
   'What is the last thing you bought online?': ['a new phone case after i cracked mine', 'cat food in bulk', 'a mousepad the size of my desk', 'socks. 12 pack. very exciting'],
+  'What is the pettiest reason you stopped watching something?': ['the main guy chewed too loud', 'they recast one side character', 'my ex liked it', 'the intro was too long'],
+  'What is in your fridge that should not be there anymore?': ['rice from like two weeks ago', 'a lime that is now a rock', 'half an onion in no container', 'sauce packets from 2023'],
+  'What do you do when you cannot sleep?': ['scroll until my phone hits my face', 'reorganize my steam library', 'eat cereal in the dark', 'think about something dumb i said in 7th grade'],
+  'What is the worst haircut you ever had?': ['my mom did a bowl cut before picture day', 'bleached it myself, went orange', 'asked for a trim got a buzz', 'bangs. never again'],
+  'What small thing instantly ruins your day?': ['wet socks', 'headphones dying on the bus', 'stepping on a lego', 'someone saying we need to talk'],
+  'What did you get in trouble for as a kid?': ['drew on the wall and blamed the dog', 'sold candy at school', 'hid my report card in a shoe', 'threw a ball inside. bye bye lamp'],
+  'What is a food you pretend to like?': ['olives', 'my aunts casserole', 'black coffee, tastes like dirt', 'sushi but only around my friends'],
+  'What is the oldest thing you own and still use?': ['a hoodie from middle school', 'my ds lite still works', 'my grandpas watch', 'a blanket with like 6 holes in it'],
+  'What app do you open without thinking?': ['twitch obviously', 'youtube, i close it and open it again', 'discord every 4 seconds', 'weather app for some reason'],
+  'What was the last thing you lost and never found?': ['one airpod', 'my good scissors', 'a library book, i owe so much', 'my left glove, always the left'],
 };
 
 // GPT's typing voice for a game, drawn from the same kind of habits as the demo humans.
